@@ -67,13 +67,17 @@ const run = async (parameters) => {
   assert.strictEqual(rowMatches(row, "", "acme.example"), false, "a built-in field is not a column");
   assert.strictEqual(rowMatches(row, "Name", ""), true);
 
-  // A value in one column, read over every page, full pages, the source pages kept.
-  let { calls, rows } = await run({ list_id: "fnd_1", column: "Name", value: "acme", returnAll: true });
+  // A value in one column via Filters collection (and legacy top-level column), read over every page, full pages, the source pages kept.
+  let { calls, rows } = await run({ list_id: "fnd_1", findRowsFilters: { column: "Name" }, value: "acme", returnAll: true });
   assert.deepStrictEqual(calls, ["GET /v1/finds/fnd_1/rows?limit=100", "GET /v1/finds/fnd_1/rows?limit=100&cursor=c2"]);
   assert.deepStrictEqual(rows.map((r) => r.Name), ["Acme Roofing", "Acme Gutters", "Columbus Acme"]);
   assert.strictEqual(rows[0].source_url, "https://acme.com/about");
   assert.strictEqual(rows[0].Website_source, "https://acme.com");
   assert.strictEqual(rows[0].list_status, "complete");
+
+  const filterCol = new Specstream().description.properties.find((p) => p.name === "findRowsFilters");
+  assert.strictEqual(filterCol.type, "collection");
+  assert.ok(filterCol.options.find((p) => p.name === "column"));
 
   // The limit stops the read once enough rows match; the list link works as the ID.
   ({ calls, rows } = await run({ list_id: "https://specstream.ai/workspace/collections/fnd_1", column: "", value: "ACME", returnAll: false, limit: 2 }));

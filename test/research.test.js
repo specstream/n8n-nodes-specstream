@@ -83,8 +83,16 @@ const run = async (parameters, answers) => {
   assert.strictEqual(items[0].json.report.content, completed.report.content);
   await assert.rejects(run({ resource: "web", operation: "getResearch", report_id: "rr 1!" }, []), /Report ID/);
 
+  // Collection options for research_depth and research_wait work alongside legacy top-level workflows.
+  ({ calls } = await run(research({ research_depth: undefined, researchOptions: { research_depth: "deep", research_wait: false } }), [queued]));
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].body.depth, "deep");
+
   const ops = new Specstream().description.properties.find((p) => p.name === "operation" && p.displayOptions.show.resource[0] === "web");
   assert.deepStrictEqual(ops.options.map((o) => o.value).sort(), ["extractPages", "getResearch", "research", "webSearch"]);
+  const researchOpts = new Specstream().description.properties.find((p) => p.name === "researchOptions");
+  assert.ok(researchOpts.options.find((p) => p.name === "research_depth"));
+  assert.ok(researchOpts.options.find((p) => p.name === "research_wait"));
   console.log("n8n research ok");
 })().catch((error) => {
   console.error(error);

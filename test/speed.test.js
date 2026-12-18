@@ -23,12 +23,17 @@ function context(parameters, calls) {
 const search = (extra) => ({ resource: "web", operation: "webSearch", search_query: "capital of Portugal", ...extra });
 
 (async () => {
+  // New collection location (webSearchOptions) and legacy top-level workflows both work.
   let calls = [];
+  await new Specstream().execute.call(context(search({ webSearchOptions: { speed: "fast", passages: true } }), calls));
+  assert.deepStrictEqual(calls, ["GET /v1/web-search?q=capital%20of%20Portugal&passages=true&speed=fast"]);
+
+  calls = [];
   await new Specstream().execute.call(context(search({ speed: "fast" }), calls));
   assert.deepStrictEqual(calls, ["GET /v1/web-search?q=capital%20of%20Portugal&speed=fast"]);
 
   // Default, or a workflow saved before the field existed: no speed is sent, the API's default runs.
-  for (const extra of [{ speed: "default" }, {}]) {
+  for (const extra of [{ webSearchOptions: { speed: "default" } }, { speed: "default" }, {}]) {
     calls = [];
     await new Specstream().execute.call(context(search(extra), calls));
     assert.deepStrictEqual(calls, ["GET /v1/web-search?q=capital%20of%20Portugal"]);
@@ -36,12 +41,15 @@ const search = (extra) => ({ resource: "web", operation: "webSearch", search_que
 
   // An unknown speed is refused before any call.
   calls = [];
-  await assert.rejects(new Specstream().execute.call(context(search({ speed: "turbo" }), calls)), /Speed/);
+  await assert.rejects(new Specstream().execute.call(context(search({ webSearchOptions: { speed: "turbo" } }), calls)), /Speed/);
   assert.deepStrictEqual(calls, []);
 
-  const field = new Specstream().description.properties.find((p) => p.name === "speed");
+  const opts = new Specstream().description.properties.find((p) => p.name === "webSearchOptions");
+  assert.strictEqual(opts.type, "collection");
+  const field = opts.options.find((p) => p.name === "speed");
   assert.deepStrictEqual(field.options.map((o) => o.value), ["default", "fast"]);
   assert.ok(field.options.find((o) => o.value === "fast").description.includes("$1 per 1,000"));
+  assert.ok(opts.options.find((p) => p.name === "passages"));
   console.log("n8n web search speed ok");
 })().catch((error) => {
   console.error(error);

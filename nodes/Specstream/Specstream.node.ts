@@ -103,24 +103,32 @@ export class Specstream implements INodeType {
         displayOptions: { show: { operation: ["webSearch"] } },
       },
       {
-        displayName: "Include Passages",
-        name: "passages",
-        type: "boolean",
-        default: false,
-        description: "Whether to include the main text passages of the top matching pages in the response",
+        displayName: "Options",
+        name: "webSearchOptions",
+        type: "collection",
+        placeholder: "Add Option",
+        default: {},
         displayOptions: { show: { operation: ["webSearch"] } },
-      },
-      {
-        displayName: "Speed",
-        name: "speed",
-        type: "options",
         options: [
-          { name: "Default", value: "default", description: "The answer read from the pages, $5 per 1,000 searches" },
-          { name: "Fast", value: "fast", description: "The ranked results in about a second, $1 per 1,000 searches" },
+          {
+            displayName: "Include Passages",
+            name: "passages",
+            type: "boolean",
+            default: false,
+            description: "Whether to include the main text passages of the top matching pages in the response",
+          },
+          {
+            displayName: "Speed",
+            name: "speed",
+            type: "options",
+            options: [
+              { name: "Default", value: "default", description: "The answer read from the pages, $5 per 1,000 searches" },
+              { name: "Fast", value: "fast", description: "The ranked results in about a second, $1 per 1,000 searches" },
+            ],
+            default: "default",
+            description: "Fast returns the ranked results in about a second and costs $1 per 1,000 searches",
+          },
         ],
-        default: "default",
-        description: "Fast returns the ranked results in about a second and costs $1 per 1,000 searches",
-        displayOptions: { show: { operation: ["webSearch"] } },
       },
       {
         displayName: "Question",
@@ -133,27 +141,6 @@ export class Specstream implements INodeType {
         displayOptions: { show: { operation: ["research"] } },
       },
       {
-        displayName: "Depth",
-        name: "research_depth",
-        type: "options",
-        options: [
-          { name: "Quick", value: "quick", description: "$0.10 a report, about a minute" },
-          { name: "Standard", value: "standard", description: "$0.30 a report, about four minutes" },
-          { name: "Deep", value: "deep", description: "$1.00 a report, about five minutes" },
-        ],
-        default: "quick",
-        description: "How far the research goes. The price is taken from your balance once, when the report is delivered.",
-        displayOptions: { show: { operation: ["research"] } },
-      },
-      {
-        displayName: "Wait for the Report",
-        name: "research_wait",
-        type: "boolean",
-        default: true,
-        description: "Whether the step waits until the report is ready. Off, it returns the Report ID at once; read the report later with Get Research Report.",
-        displayOptions: { show: { operation: ["research"] } },
-      },
-      {
         displayName: "Options",
         name: "researchOptions",
         type: "collection",
@@ -161,6 +148,18 @@ export class Specstream implements INodeType {
         default: {},
         displayOptions: { show: { operation: ["research"] } },
         options: [
+          {
+            displayName: "Depth",
+            name: "research_depth",
+            type: "options",
+            options: [
+              { name: "Quick", value: "quick", description: "$0.10 a report, about a minute" },
+              { name: "Standard", value: "standard", description: "$0.30 a report, about four minutes" },
+              { name: "Deep", value: "deep", description: "$1.00 a report, about five minutes" },
+            ],
+            default: "quick",
+            description: "How far the research goes. The price is taken from your balance once, when the report is delivered.",
+          },
           {
             displayName: "Length",
             name: "length",
@@ -204,6 +203,13 @@ export class Specstream implements INodeType {
             default: "",
             description:
               "Identifies one report, 8 to 128 characters. A second request with the same key and question gets the report it already started and is not charged again. If left empty, the same question and depth within the same UTC hour share one report.",
+          },
+          {
+            displayName: "Wait for the Report",
+            name: "research_wait",
+            type: "boolean",
+            default: true,
+            description: "Whether the step waits until the report is ready. Off, it returns the Report ID at once; read the report later with Get Research Report.",
           },
         ],
       },
@@ -300,15 +306,6 @@ export class Specstream implements INodeType {
         displayOptions: { show: { operation: ["getListRows", "findRows"] } },
       },
       {
-        displayName: "Column",
-        name: "column",
-        type: "string",
-        default: "",
-        placeholder: "e.g. Website",
-        description: "The column to look in, as the list names it. Leave empty to look in every column.",
-        displayOptions: { show: { operation: ["findRows"] } },
-      },
-      {
         displayName: "Value",
         name: "value",
         type: "string",
@@ -316,6 +313,24 @@ export class Specstream implements INodeType {
         placeholder: "e.g. acme.com",
         description: "The words to find in the column. Case does not matter. Leave empty to match every row.",
         displayOptions: { show: { operation: ["findRows"] } },
+      },
+      {
+        displayName: "Filters",
+        name: "findRowsFilters",
+        type: "collection",
+        placeholder: "Add Filter",
+        default: {},
+        displayOptions: { show: { operation: ["findRows"] } },
+        options: [
+          {
+            displayName: "Column",
+            name: "column",
+            type: "string",
+            default: "",
+            placeholder: "e.g. Website",
+            description: "The column to look in, as the list names it. Leave empty to look in every column.",
+          },
+        ],
       },
       {
         displayName: "Return All",
@@ -502,9 +517,11 @@ export class Specstream implements INodeType {
       if (operation === "webSearch") {
         const q = String(this.getNodeParameter("search_query", i) || "").trim();
         if (!q || q.length > 2000) throw fail("Search Query must be 1 to 2,000 characters");
-        const passages = Boolean(this.getNodeParameter("passages", i, false));
+        const webSearchOptions = this.getNodeParameter("webSearchOptions", i, {}) as IDataObject;
+        // Workflows saved before 1.5.4 kept Include Passages and Speed at the top level.
+        const passages = Boolean(webSearchOptions.passages ?? this.getNodeParameter("passages", i, false));
         // Only the fast speed is sent: the default speed stays the API's own default.
-        const speed = String(this.getNodeParameter("speed", i, "default") || "default");
+        const speed = String(webSearchOptions.speed ?? this.getNodeParameter("speed", i, "default") ?? "default") || "default";
         if (speed !== "fast" && speed !== "default") throw fail('Speed must be "fast" or "default"');
         const query = `q=${encodeURIComponent(q)}${passages ? "&passages=true" : ""}${speed === "fast" ? "&speed=fast" : ""}`;
         const data = await call("GET", `/v1/web-search?${query}`);
@@ -515,10 +532,11 @@ export class Specstream implements INodeType {
       if (operation === "research") {
         const input = String(this.getNodeParameter("research_input", i) || "").trim();
         if (!input || input.length > 15000) throw fail("Question must be 1 to 15,000 characters");
-        const depth = String(this.getNodeParameter("research_depth", i, "quick") || "quick");
+        const options = this.getNodeParameter("researchOptions", i, {}) as IDataObject;
+        // Workflows saved before 1.5.4 kept Depth and Wait for the Report at the top level.
+        const depth = String(options.research_depth ?? this.getNodeParameter("research_depth", i, "quick") ?? "quick") || "quick";
         // The depth sets the price, so it is never guessed.
         if (!RESEARCH_DEPTHS.includes(depth)) throw fail('Depth must be "quick", "standard" or "deep"');
-        const options = this.getNodeParameter("researchOptions", i, {}) as IDataObject;
         const body: IDataObject = { input, depth, metadata: { source: "n8n" } };
         const length = String(options.length ?? "").trim();
         if (length) {
@@ -536,7 +554,8 @@ export class Specstream implements INodeType {
         const started = (await request("POST", "/v1/research", body, false, { "Idempotency-Key": key })) as IDataObject;
         const priceUsd = started.price_usd;
         let run = started;
-        if (this.getNodeParameter("research_wait", i, true) !== false && started.id) {
+        const waitForReport = options.research_wait ?? this.getNodeParameter("research_wait", i, true);
+        if (waitForReport !== false && started.id) {
           const minutes = Math.min(30, Math.max(1, Number(options.max_wait_minutes ?? 10) || 10));
           const deadline = Date.now() + minutes * 60_000;
           const path = `/v1/research/${encodeURIComponent(String(started.id))}`;
@@ -652,7 +671,9 @@ export class Specstream implements INodeType {
         const listId = listIdOf(this.getNodeParameter("list_id", i));
         if (!listId) throw fail("Enter the List ID, or map it from an earlier SpecStream step");
         const filter = operation === "findRows";
-        const column = filter ? String(this.getNodeParameter("column", i, "") || "") : "";
+        const findRowsFilters = filter ? (this.getNodeParameter("findRowsFilters", i, {}) as IDataObject) : {};
+        // Workflows saved before 1.5.4 kept Column at the top level.
+        const column = filter ? String(findRowsFilters.column ?? this.getNodeParameter("column", i, "") ?? "") : "";
         const words = filter ? String(this.getNodeParameter("value", i, "") || "") : "";
         const returnAll = this.getNodeParameter("returnAll", i, false) as boolean;
         const wanted = returnAll ? Infinity : Math.floor(Number(this.getNodeParameter("limit", i, 50)));
