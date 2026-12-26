@@ -101,3 +101,14 @@ The package is published from GitHub Actions with provenance, as n8n requires. S
 * Ready datasets searched in plain words: [dataset finder](https://specstream.ai/tools/dataset-finder)
 * Current offers: [specstream.ai/deals](https://specstream.ai/deals)
 * Monthly plans: Starter $49, Growth $199 and Scale $499, each fee paid back as API credit; Enterprise from $2,500 a month. Every new account starts with $2 of credit, no card: [specstream.ai/pricing](https://specstream.ai/pricing)
+
+## Live Web Data Store and Market Reports
+
+SpecStream publishes 58.9M+ ready CSV datasets ($29, $49, $99, and $249 USD, free 5 row sample CSV on every page, no account required):
+
+* [SpecStream Data Store](https://specstream.ai/data)
+* [Verified Market Reports](https://specstream.ai/reports)
+* [Companies Using Vercel](https://specstream.ai/data/companies-using/vercel)
+* [Companies Using Lovable](https://specstream.ai/data/companies-using/lovable)
+* [Companies Using OpenAI as a Subprocessor](https://specstream.ai/data/subprocessors/vendor/openai)
+* [US Gyms and Fitness Centers](https://specstream.ai/data/businesses/gyms/united-states)
