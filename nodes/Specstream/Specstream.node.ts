@@ -60,7 +60,7 @@ export class Specstream implements INodeType {
         noDataExpression: true,
         displayOptions: { show: { resource: ["list"] } },
         options: [
-          { name: "Find a List", value: "findList", action: "Find a list", description: "Ask for a dataset in plain words and start it if the price is within your maximum" },
+          { name: "Find", value: "findList", action: "Find a list", description: "Ask for a dataset in plain words and start it if the price is within your maximum" },
           { name: "Find Rows", value: "findRows", action: "Find rows in a list", description: "The rows of a list that hold a value in a column, each with the page it was read from" },
           { name: "Get List Results", value: "getListRows", action: "Get the rows of a list", description: "One item per matching row, each with the page it was read from" },
         ],
@@ -75,7 +75,7 @@ export class Specstream implements INodeType {
         options: [
           { name: "Approve Quoted Work", value: "confirmAndRun", action: "Approve quoted work" },
           { name: "Read Request", value: "compile", action: "Read a request" },
-          { name: "Review Quote", value: "quoteWork", action: "Review a quote" },
+          { name: "Review", value: "quoteWork", action: "Review a quote" },
         ],
         default: "compile",
       },
@@ -235,16 +235,25 @@ export class Specstream implements INodeType {
         displayOptions: { show: { operation: ["extractPages"] } },
       },
       {
-        displayName: "Output Format",
-        name: "extract_format",
-        type: "options",
-        options: [
-          { name: "Markdown", value: "markdown" },
-          { name: "Plain Text", value: "text" },
-        ],
-        default: "markdown",
-        description: "Whether to return Markdown (keeps headings, lists and links) or plain text",
+        displayName: "Additional Options",
+        name: "extractOptions",
+        type: "collection",
+        placeholder: "Add Option",
+        default: {},
         displayOptions: { show: { operation: ["extractPages"] } },
+        options: [
+          {
+            displayName: "Output Format",
+            name: "extract_format",
+            type: "options",
+            options: [
+              { name: "Markdown", value: "markdown" },
+              { name: "Plain Text", value: "text" },
+            ],
+            default: "markdown",
+            description: "Whether to return Markdown (keeps headings, lists and links) or plain text",
+          },
+        ],
       },
       {
         displayName: "What to Find",
@@ -306,15 +315,6 @@ export class Specstream implements INodeType {
         displayOptions: { show: { operation: ["getListRows", "findRows"] } },
       },
       {
-        displayName: "Value",
-        name: "value",
-        type: "string",
-        default: "",
-        placeholder: "e.g. acme.com",
-        description: "The words to find in the column. Case does not matter. Leave empty to match every row.",
-        displayOptions: { show: { operation: ["findRows"] } },
-      },
-      {
         displayName: "Filters",
         name: "findRowsFilters",
         type: "collection",
@@ -329,6 +329,14 @@ export class Specstream implements INodeType {
             default: "",
             placeholder: "e.g. Website",
             description: "The column to look in, as the list names it. Leave empty to look in every column.",
+          },
+          {
+            displayName: "Value",
+            name: "value",
+            type: "string",
+            default: "",
+            placeholder: "e.g. acme.com",
+            description: "The words to find in the column. Case does not matter. Leave empty to match every row.",
           },
         ],
       },
@@ -592,7 +600,9 @@ export class Specstream implements INodeType {
           .map((u) => u.trim())
           .filter(Boolean);
         if (urls.length < 1 || urls.length > 20) throw fail("Provide 1 to 20 http or https URLs");
-        const format = String(this.getNodeParameter("extract_format", i, "markdown") || "markdown") === "text" ? "text" : "markdown";
+        const extractOptions = this.getNodeParameter("extractOptions", i, {}) as IDataObject;
+        // Workflows saved before 1.5.6 kept Output Format at the top level.
+        const format = String(extractOptions.extract_format ?? this.getNodeParameter("extract_format", i, "markdown") ?? "markdown") === "text" ? "text" : "markdown";
         const data = await call("POST", "/v1/extract", { urls, format });
         out.push({ json: data, pairedItem: { item: i } });
         continue;
@@ -672,9 +682,9 @@ export class Specstream implements INodeType {
         if (!listId) throw fail("Enter the List ID, or map it from an earlier SpecStream step");
         const filter = operation === "findRows";
         const findRowsFilters = filter ? (this.getNodeParameter("findRowsFilters", i, {}) as IDataObject) : {};
-        // Workflows saved before 1.5.4 kept Column at the top level.
+        // Workflows saved before 1.5.4 kept Column at the top level; 1.5.6 moved Value into Filters too.
         const column = filter ? String(findRowsFilters.column ?? this.getNodeParameter("column", i, "") ?? "") : "";
-        const words = filter ? String(this.getNodeParameter("value", i, "") || "") : "";
+        const words = filter ? String(findRowsFilters.value ?? this.getNodeParameter("value", i, "") ?? "") : "";
         const returnAll = this.getNodeParameter("returnAll", i, false) as boolean;
         const wanted = returnAll ? Infinity : Math.floor(Number(this.getNodeParameter("limit", i, 50)));
         if (!returnAll && (!Number.isSafeInteger(wanted) || wanted < 1)) throw fail("Limit must be 1 or more");
